@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расписание школы</title>
+<style>
+body{font:16px/1.5 "Segoe UI",sans-serif;max-width:52rem;margin:0 auto;padding:1rem;color:#1c2b4a;background:#fff}
+header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;border-bottom:3px solid #2a4d9b;padding-bottom:.75rem}
+a{color:#2a4d9b} ul{list-style:none;padding:0} li{padding:.8rem .9rem;border-bottom:1px solid #cdd8ee}
+li.changed{border-left:4px solid #c8323c;background:#fdf5f5}
+select,input,button{font:inherit;padding:.3rem .5rem;margin:.2rem .2rem 0 0}
+.error{background:#fdecee;border:1px solid #c8323c;padding:.7rem}
+</style>
+<header><a href="/">Все ученики</a><span>Сейчас: {{ today }} МСК</span>
+<form method="post" action="/role"><label>Роль <select name="role">
+{% for key, name in roles.items() %}<option value="{{ key }}" {% if key==role %}selected{% endif %}>{{ name }}</option>{% endfor %}
+</select></label><button>Сменить</button></form></header>
+{% if not student %}
+<h1>Ученики</h1><ul>{% for s in students %}
+<li><a href="/students/{{ s.id }}">{{ s.name }}</a>, {{ s.grade }} класс<br>{{ slots[s.id] }}</li>{% endfor %}</ul>
+{% else %}
+<h1>{{ student.name }}, {{ student.grade }} класс</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<h2>Ближайшие 4 занятия</h2><ul>
+{% for l in lessons %}<li class="{{ 'changed' if l.change }}"><strong>{{ l.when }}</strong> {{ l.group.title }}
+{% if l.change %}<br>{{ l.status }}
+  {% if role=='manager' and l.can_edit %}<form method="post" action="/changes/{{ l.change.id }}/cancel"><button>Отменить перенос</button></form>{% endif %}
+{% elif role=='manager' and l.can_edit %}
+<form method="post" action="/students/{{ student.id }}/change">
+<input type="hidden" name="group" value="{{ l.group.id }}"><input type="hidden" name="date" value="{{ l.date }}">
+<select name="action" aria-label="Что сделать">
+{% if l.group.individual %}<option value="move">Перенести на другое время</option>{% endif %}
+<option value="video">Видеозанятие</option>
+{% for value, label in l.guests %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+</select>
+{% if l.group.individual %}<input type="datetime-local" name="new_start" aria-label="Новые дата и время (МСК)">{% endif %}
+<input name="reason" placeholder="Причина" maxlength="200"><button>Перенести занятие</button>
+</form>
+{% if not l.group.individual and not l.guests %}<small>Свободных мест в других группах нет.</small>{% endif %}
+{% endif %}</li>{% endfor %}</ul>
+<h2>История изменений</h2><ul>
+{% for h in history %}<li>{{ h.created }}: {{ h.title }}, урок {{ h.lesson_date }} -
+{{ {'video':'видеозанятие','guest':'другая группа','move':'новое время'}[h.kind] }}{% if h.new_start %} ({{ h.new_start.replace('T',' ') }}){% endif %}{% if h.reason %}. Причина: {{ h.reason }}{% endif %}{% if h.cancelled %}. Отменено {{ h.cancelled }}{% endif %}</li>
+{% else %}<li>Переносов пока не было.</li>{% endfor %}</ul>
+{% endif %}
+</html>
